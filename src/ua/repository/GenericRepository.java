@@ -16,14 +16,14 @@ public class GenericRepository<T> {
         if (identityExtractor == null) {
             throw new IllegalArgumentException("Identity extractor cannot be null");
         }
-        this.items = new ArrayList<>();
+        this.items = Collections.synchronizedList(new ArrayList<>());
         this.identityExtractor = identityExtractor;
-        this.identityMap = new HashMap<>();
+        this.identityMap = Collections.synchronizedMap(new HashMap<>());
         
         logger.log(Level.INFO, "GenericRepository initialized");
     }
     
-    public boolean add(T item) {
+    public synchronized boolean add(T item) {
         if (item == null) {
             logger.log(Level.WARNING, "Attempt to add null item");
             return false;
@@ -43,7 +43,7 @@ public class GenericRepository<T> {
         return true;
     }
     
-    public boolean remove(T item) {
+    public synchronized boolean remove(T item) {
         if (item == null) {
             logger.log(Level.WARNING, "Attempt to remove null item");
             return false;
@@ -63,12 +63,12 @@ public class GenericRepository<T> {
         return true;
     }
     
-    public List<T> getAll() {
+    public synchronized List<T> getAll() {
         logger.log(Level.FINE, "Retrieving all items. Total: {0}", items.size());
         return Collections.unmodifiableList(new ArrayList<>(items));
     }
     
-    public T findByIdentity(Object identity) {
+    public synchronized T findByIdentity(Object identity) {
         if (identity == null) {
             logger.log(Level.WARNING, "Attempt to find item with null identity");
             return null;
@@ -85,22 +85,22 @@ public class GenericRepository<T> {
         return found;
     }
     
-    public int size() {
+    public synchronized int size() {
         return items.size();
     }
     
-    public boolean isEmpty() {
+    public synchronized boolean isEmpty() {
         return items.isEmpty();
     }
     
-    public void clear() {
+    public synchronized void clear() {
         int size = items.size();
         items.clear();
         identityMap.clear();
         logger.log(Level.INFO, "Repository cleared. Removed {0} items", size);
     }
     
-    public List<T> sortByIdentity(String order) {
+    public synchronized List<T> sortByIdentity(String order) {
         if (order == null || order.isEmpty()) {
             logger.log(Level.WARNING, "Sort order is null or empty, using default");
             order = "asc";
@@ -130,7 +130,7 @@ public class GenericRepository<T> {
     }
     
     @Override
-    public String toString() {
+    public synchronized String toString() {
         return "GenericRepository{size=" + items.size() + "}";
     }
 }

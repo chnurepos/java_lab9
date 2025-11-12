@@ -29,6 +29,9 @@ public class Main {
         
         System.out.println("\n\n=== VALIDATION DEMONSTRATION ===\n");
         demonstrateValidation();
+        
+        System.out.println("\n\n=== CONCURRENCY DEMONSTRATION ===\n");
+        demonstrateConcurrency();
     }
     
     private static void demonstrateRecords() {
@@ -951,5 +954,106 @@ public class Main {
         }
         
         System.out.println("\n=== ДЕМОНСТРАЦІЯ ВАЛІДАЦІЇ ЗАВЕРШЕНА ===");
+    }
+    
+    private static void demonstrateConcurrency() {
+        System.out.println("=== БАГАТОПОТОЧНІСТЬ ТА CONCURRENCY ===\n");
+        
+        System.out.println("--- 1. Паралельне завантаження репозиторіїв ---");
+        try {
+            long startTime = System.currentTimeMillis();
+            
+            java.util.concurrent.CompletableFuture<ParallelRepositoryLoader.RepositoryLoadResult> future = 
+                ParallelRepositoryLoader.loadAllRepositoriesParallel();
+            
+            ParallelRepositoryLoader.RepositoryLoadResult result = future.get();
+            
+            long endTime = System.currentTimeMillis();
+            
+            System.out.println("Завантажено паралельно:");
+            System.out.println("  - Авторів: " + result.getAuthorRepository().size());
+            System.out.println("  - Книг: " + result.getBookRepository().size());
+            System.out.println("  - Читачів: " + result.getReaderRepository().size());
+            System.out.println("  - Позик: " + result.getLoanRepository().size());
+            System.out.println("  - Членств: " + result.getMembershipRepository().size());
+            System.out.println("  - Час виконання: " + (endTime - startTime) + " ms");
+            
+            System.out.println("\n--- 2. Обробка даних у потоках ---");
+            DataProcessor processor = new DataProcessor(4);
+            
+            java.util.concurrent.CompletableFuture<DataProcessor.ProcessingResult> filterFuture = 
+                processor.filterBooksByStatus(result.getBookRepository(), BookStatus.AVAILABLE);
+            
+            java.util.concurrent.CompletableFuture<DataProcessor.ProcessingResult> countFuture = 
+                processor.countReadersByFirstName(result.getReaderRepository(), "John");
+            
+            java.util.concurrent.CompletableFuture<DataProcessor.ProcessingResult> authorFuture = 
+                processor.findAuthorsByBirthYearRange(result.getAuthorRepository(), 1900, 1950);
+            
+            java.util.concurrent.CompletableFuture<List<DataProcessor.ProcessingResult>> allResults = 
+                processor.processAllAsync(result.getBookRepository(), 
+                                        result.getReaderRepository(), 
+                                        result.getAuthorRepository());
+            
+            try {
+                System.out.println("Результати обробки:");
+                DataProcessor.ProcessingResult filterResult = filterFuture.get();
+                System.out.println("  " + filterResult);
+                
+                DataProcessor.ProcessingResult countResult = countFuture.get();
+                System.out.println("  " + countResult);
+                
+                DataProcessor.ProcessingResult authorResult = authorFuture.get();
+                System.out.println("  " + authorResult);
+                
+                List<DataProcessor.ProcessingResult> all = allResults.get();
+                System.out.println("\nВсі результати асинхронної обробки:");
+                for (DataProcessor.ProcessingResult res : all) {
+                    System.out.println("  " + res);
+                }
+            } catch (Exception e) {
+                System.err.println("Помилка отримання результатів: " + e.getMessage());
+            }
+            
+            System.out.println("\n--- 3. Використання Runnable та Callable ---");
+            
+            java.util.concurrent.Callable<Long> countTask = () -> {
+                return (long) result.getAuthorRepository().size();
+            };
+            
+            java.util.concurrent.Future<Long> callableFuture = processor.processWithCallable(countTask, "CountAuthors");
+            
+            Runnable sortTask = () -> {
+                result.getBookRepository().sortByTitle();
+            };
+            processor.processWithRunnable(sortTask, "SortBooks");
+            
+            try {
+                Long count = callableFuture.get();
+                System.out.println("  Callable результат: " + count + " авторів");
+            } catch (Exception e) {
+                System.err.println("Помилка Callable: " + e.getMessage());
+            }
+            
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            
+            processor.shutdown();
+            
+            System.out.println("\n--- 4. Порівняння підходів ---");
+            ComparisonDemo.compareFiltering(result.getBookRepository(), BookStatus.AVAILABLE);
+            ComparisonDemo.compareCounting(result.getReaderRepository(), "John");
+            
+        } catch (Exception e) {
+            System.err.println("Помилка демонстрації багатопоточності: " + e.getMessage());
+            e.printStackTrace();
+        } finally {
+            ParallelRepositoryLoader.shutdown();
+        }
+        
+        System.out.println("\n=== ДЕМОНСТРАЦІЯ БАГАТОПОТОЧНОСТІ ЗАВЕРШЕНА ===");
     }
 }
